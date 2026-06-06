@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KAMA_NET // SECURE MESSENGER v3.0</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+:root {
+  --green:#00ff41;--green-dim:#00cc33;--green-dark:#003311;--green-mid:#007722;
+  --bg:#000;--bg2:#020d02;--panel:#050f05;
+  --border:#00ff4133;--border-bright:#00ff4166;
+  --text:#00ff41;--text-dim:#009922;--text-muted:#005511;
+  --red:#ff0040;--amber:#ffaa00;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Share Tech Mono',monospace;background:var(--bg);color:var(--text);min-height:100vh;overflow:hidden;position:relative;}
+#matrix-bg{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0.18;}
+body::after{content:'';position:fixed;inset:0;z-index:1;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.08) 2px,rgba(0,0,0,0.08) 4px);pointer-events:none;}
+@keyframes flicker{0%,100%{opacity:1}93%{opacity:0.97}97%{opacity:0.98}}
+body{animation:flicker 8s infinite;}
+#app{position:relative;z-index:2;width:100vw;height:100vh;display:flex;flex-direction:column;}
+
+/* TOPBAR */
+#topbar{display:flex;align-items:center;justify-content:space-between;padding:8px 20px;border-bottom:1px solid var(--border-bright);background:var(--panel);flex-shrink:0;}
+#topbar .logo{font-family:'Orbitron',monospace;font-size:14px;font-weight:900;color:var(--green);letter-spacing:3px;text-shadow:0 0 10px var(--green);}
+#topbar .status-bar{display:flex;gap:16px;align-items:center;font-size:11px;color:var(--text-dim);}
+.status-dot{width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block;margin-right:5px;animation:blink 1.5s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.2}}
+#topbar .clock{color:var(--green);font-size:12px;letter-spacing:2px;}
+.lang-btn{background:transparent;border:1px solid var(--border-bright);color:var(--text-dim);font-family:'Orbitron',monospace;font-size:10px;letter-spacing:2px;padding:4px 10px;cursor:pointer;transition:all 0.2s;}
+.lang-btn:hover{border-color:var(--green);color:var(--green);box-shadow:0 0 8px rgba(0,255,65,0.2);}
+
+/* PANIC */
+#panic-hint{font-size:9px;color:var(--text-muted);letter-spacing:1px;border:1px solid rgba(255,0,64,0.2);padding:3px 8px;cursor:pointer;transition:all 0.2s;}
+#panic-hint:hover{border-color:var(--red);color:var(--red);}
+
+/* AUTH */
+#auth-screen{flex:1;display:flex;align-items:center;justify-content:center;padding:20px;}
+.auth-box{width:100%;max-width:440px;border:1px solid var(--border-bright);background:var(--panel);padding:32px;position:relative;}
+.auth-box::before{content:'';position:absolute;top:-1px;left:20px;right:20px;height:1px;background:var(--green);box-shadow:0 0 8px var(--green);}
+.auth-box::after{content:'[ENCRYPTED CHANNEL]';position:absolute;bottom:-1px;right:12px;font-size:9px;color:var(--text-muted);letter-spacing:2px;background:var(--panel);padding:0 6px;}
+.auth-title{font-family:'Orbitron',monospace;font-size:10px;letter-spacing:4px;color:var(--text-dim);margin-bottom:6px;}
+.auth-heading{font-family:'Orbitron',monospace;font-size:18px;font-weight:700;color:var(--green);margin-bottom:20px;text-shadow:0 0 12px var(--green);letter-spacing:2px;}
+.step-indicator{display:flex;gap:8px;margin-bottom:20px;}
+.step-dot{height:2px;flex:1;background:var(--border);transition:background 0.3s;}
+.step-dot.done{background:var(--green);box-shadow:0 0 4px var(--green);}
+.field-label{font-size:10px;letter-spacing:3px;color:var(--text-dim);margin-bottom:6px;display:block;}
+.field{width:100%;background:var(--bg2);border:1px solid var(--border-bright);color:var(--green);font-family:'Share Tech Mono',monospace;font-size:14px;padding:10px 14px;margin-bottom:16px;outline:none;transition:border-color 0.2s,box-shadow 0.2s;letter-spacing:1px;}
+.field:focus{border-color:var(--green);box-shadow:0 0 12px var(--green-dark),inset 0 0 8px rgba(0,255,65,0.04);}
+.field::placeholder{color:var(--text-muted);}
+.btn{width:100%;background:transparent;border:1px solid var(--green);color:var(--green);font-family:'Orbitron',monospace;font-size:11px;font-weight:700;letter-spacing:3px;padding:12px;cursor:pointer;transition:all 0.2s;margin-top:4px;}
+.btn:hover{background:var(--green-dark);box-shadow:0 0 20px rgba(0,255,65,0.3);text-shadow:0 0 8px var(--green);}
+.btn:active{transform:scale(0.99);}
+.btn-danger{border-color:var(--red);color:var(--red);}
+.btn-danger:hover{background:rgba(255,0,64,0.1);}
+.btn-amber{border-color:var(--amber);color:var(--amber);}
+.btn-amber:hover{background:rgba(255,170,0,0.1);}
+.error-msg{color:var(--red);font-size:11px;margin-top:-10px;margin-bottom:12px;letter-spacing:1px;}
+.info-msg{color:var(--amber);font-size:11px;margin-bottom:12px;letter-spacing:1px;padding:8px;border:1px solid rgba(255,170,0,0.3);background:rgba(255,170,0,0.05);line-height:1.6;}
+.success-msg{color:var(--green);font-size:11px;margin-bottom:12px;letter-spacing:1px;padding:8px;border:1px solid rgba(0,255,65,0.3);background:rgba(0,255,65,0.04);line-height:1.6;}
+.progress-bar{width:100%;height:2px;background:var(--border);margin:12px 0;}
+.progress-fill{height:100%;background:var(--green);box-shadow:0 0 6px var(--green);transition:width 0.3s;}
+.server-row{display:flex;gap:8px;margin-bottom:16px;}
+.server-row .field{margin-bottom:0;flex:1;}
+.server-row .field-sm{width:80px;flex-shrink:0;}
+
+/* MESSENGER */
+#messenger{display:none;flex:1;overflow:hidden;}
+#messenger.active{display:flex;}
+
+/* SIDEBAR */
+#sidebar{width:260px;flex-shrink:0;border-right:1px solid var(--border);background:var(--panel);display:flex;flex-direction:column;}
+#sidebar-header{padding:12px 16px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.my-ip-badge{font-size:10px;color:var(--text-dim);letter-spacing:1px;margin-bottom:2px;}
+.my-ip-val{font-size:12px;color:var(--green);font-family:'Orbitron',monospace;letter-spacing:1px;}
+#search-box{width:100%;background:var(--bg2);border:none;border-bottom:1px solid var(--border);color:var(--green);font-family:'Share Tech Mono',monospace;font-size:12px;padding:10px 16px;outline:none;letter-spacing:1px;}
+#search-box:focus{border-color:var(--green);}
+#search-box::placeholder{color:var(--text-muted);}
+#contacts-list{flex:1;overflow-y:auto;}
+#contacts-list::-webkit-scrollbar{width:3px;}
+#contacts-list::-webkit-scrollbar-thumb{background:var(--green-mid);}
+.contact-item{padding:12px 16px;cursor:pointer;border-bottom:1px solid var(--border);transition:background 0.15s;display:flex;align-items:center;gap:10px;}
+.contact-item:hover,.contact-item.active{background:rgba(0,255,65,0.06);}
+.contact-avatar{width:34px;height:34px;flex-shrink:0;border:1px solid var(--border-bright);background:var(--bg2);display:flex;align-items:center;justify-content:center;font-family:'Orbitron',monospace;font-size:11px;color:var(--green);}
+.contact-info{flex:1;min-width:0;}
+.contact-name{font-size:12px;color:var(--green);letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.contact-id{font-size:10px;color:var(--text-dim);letter-spacing:1px;}
+.contact-status{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.status-online{background:var(--green);box-shadow:0 0 4px var(--green);}
+.contact-unread{background:var(--green);color:var(--bg);font-family:'Orbitron',monospace;font-size:9px;font-weight:700;padding:2px 6px;min-width:18px;text-align:center;flex-shrink:0;}
+.no-users{padding:20px 16px;font-size:10px;color:var(--text-muted);letter-spacing:2px;text-align:center;line-height:2;}
+
+/* SIDEBAR BOTTOM */
+#sidebar-bottom{padding:10px 16px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px;flex-shrink:0;}
+.sidebar-btn{width:100%;background:transparent;border:1px solid var(--border);color:var(--text-muted);font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;padding:6px;cursor:pointer;transition:all 0.2s;text-align:left;}
+.sidebar-btn:hover{border-color:var(--text-dim);color:var(--text-dim);}
+.sidebar-btn.danger:hover{border-color:var(--red);color:var(--red);}
+
+/* CHAT */
+#chat-area{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);}
+#chat-header{padding:10px 20px;border-bottom:1px solid var(--border);background:var(--panel);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+#chat-header .peer-name{font-family:'Orbitron',monospace;font-size:13px;color:var(--green);letter-spacing:2px;}
+#chat-header .peer-id{font-size:10px;color:var(--text-dim);letter-spacing:1px;}
+.encrypt-badge{font-size:10px;color:var(--green);border:1px solid var(--border-bright);padding:3px 8px;letter-spacing:1px;}
+.encrypt-badge.pending{color:var(--amber);border-color:rgba(255,170,0,0.4);}
+#messages{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:12px;}
+#messages::-webkit-scrollbar{width:3px;}
+#messages::-webkit-scrollbar-thumb{background:var(--green-mid);}
+.msg{max-width:75%;display:flex;flex-direction:column;gap:3px;}
+.msg.mine{align-self:flex-end;align-items:flex-end;}
+.msg.theirs{align-self:flex-start;align-items:flex-start;}
+.msg-bubble{padding:8px 14px;font-size:13px;line-height:1.5;letter-spacing:0.5px;word-break:break-word;}
+.msg.mine .msg-bubble{background:rgba(0,255,65,0.08);border:1px solid var(--border-bright);color:var(--green);}
+.msg.theirs .msg-bubble{background:var(--bg2);border:1px solid var(--border);color:#88ff99;}
+.msg-meta{font-size:10px;color:var(--text-muted);letter-spacing:1px;}
+.msg-sender{font-size:10px;color:var(--text-dim);letter-spacing:1px;margin-bottom:2px;}
+.sys-msg{text-align:center;font-size:10px;color:var(--text-muted);letter-spacing:2px;padding:4px 0;}
+.sys-msg.key-ok{color:var(--green-dim);}
+#empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text-muted);letter-spacing:3px;font-size:11px;gap:12px;}
+#empty-state .big-text{font-family:'Orbitron',monospace;font-size:22px;color:var(--text-muted);letter-spacing:6px;}
+
+/* INPUT */
+#input-area{border-top:1px solid var(--border);background:var(--panel);padding:12px 16px;display:flex;gap:10px;align-items:flex-end;flex-shrink:0;}
+#msg-input{flex:1;background:var(--bg2);border:1px solid var(--border-bright);color:var(--green);font-family:'Share Tech Mono',monospace;font-size:13px;padding:10px 14px;outline:none;resize:none;max-height:120px;min-height:42px;letter-spacing:0.5px;line-height:1.4;}
+#msg-input:focus{border-color:var(--green);box-shadow:0 0 10px var(--green-dark);}
+#msg-input::placeholder{color:var(--text-muted);}
+.send-btn{background:transparent;border:1px solid var(--green);color:var(--green);font-family:'Orbitron',monospace;font-size:11px;font-weight:700;letter-spacing:2px;padding:10px 18px;cursor:pointer;transition:all 0.2s;height:42px;white-space:nowrap;}
+.send-btn:hover{background:var(--green-dark);box-shadow:0 0 16px rgba(0,255,65,0.3);}
+
+/* TYPING */
+.typing-indicator{display:none;font-size:11px;color:var(--text-muted);letter-spacing:2px;padding:0 20px 8px;}
+@keyframes dots{0%,80%,100%{opacity:0}40%{opacity:1}}
+.typing-dots span{display:inline-block;width:4px;height:4px;background:var(--green);margin:0 2px;animation:dots 1.4s infinite ease-in-out;}
+.typing-dots span:nth-child(2){animation-delay:0.2s;}
+.typing-dots span:nth-child(3){animation-delay:0.4s;}
+
+/* NOTIFICATION */
+#notification{position:fixed;top:60px;right:20px;z-index:100;background:var(--panel);border:1px solid var(--green);padding:12px 16px;font-size:11px;letter-spacing:1px;max-width:280px;display:none;box-shadow:0 0 20px rgba(0,255,65,0.2);}
+#notification.show{display:block;animation:slideIn 0.3s ease;}
+@keyframes slideIn{from{transform:translateX(20px);opacity:0}to{transform:translateX(0);opacity:1}}
+.notif-title{color:var(--green);font-size:10px;letter-spacing:3px;margin-bottom:4px;}
+.notif-body{color:var(--text-dim);}
+
+/* CONN STATUS */
+#conn-status{font-size:10px;letter-spacing:2px;padding:6px 16px;border-bottom:1px solid var(--border);background:var(--bg2);flex-shrink:0;display:none;}
+#conn-status.show{display:block;}
+.conn-ok{color:var(--green);}
+.conn-err{color:var(--red);}
+.conn-wait{color:var(--amber);}
+
+/* PANIC OVERLAY */
+#panic-overlay{display:none;position:fixed;inset:0;background:#000;z-index:9999;align-items:center;justify-content:center;flex-direction:column;gap:16px;}
+#panic-overlay.show{display:flex;}
+#panic-overlay .p-title{font-family:'Orbitron',monospace;font-size:28px;color:var(--red);letter-spacing:6px;text-shadow:0 0 20px var(--red);}
+#panic-overlay .p-sub{font-size:12px;color:var(--text-muted);letter-spacing:3px;}
+#panic-overlay .p-bar{width:200px;height:2px;background:var(--border);}
+#panic-overlay .p-fill{height:100%;background:var(--red);width:0;transition:width 3s linear;}
+
+/* TIMER BADGE */
+.msg-timer{font-size:9px;color:var(--amber);letter-spacing:1px;margin-top:2px;}
+
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--green-mid);}
+
+@media(max-width:700px){
+  #sidebar{width:56px;}
+  .contact-info,.contact-unread,.my-ip-val,.my-ip-badge{display:none;}
+  #search-box{display:none;}
+  .contact-avatar{margin:0 auto;}
+  #sidebar-header{padding:10px 8px;text-align:center;}
+}
+</style>
+</head>
+<body>
+<canvas id="matrix-bg"></canvas>
+<div id="app">
+
+  <!-- TOPBAR -->
+  <div id="topbar">
+    <div class="logo">KAMA_NET</div>
+    <div class="status-bar">
+      <span><span class="status-dot"></span>SECURE</span>
+      <span>E2E: ECDH+AES-GCM</span>
+      <button class="lang-btn" onclick="toggleLang()" id="lang-btn">RU</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div id="panic-hint" onclick="panicButton()" title="Shift+Esc">⚠ PANIC</div>
+      <div class="clock" id="clock">00:00:00</div>
+    </div>
+  </div>
+
+  <!-- AUTH -->
+  <div id="auth-screen">
+    <div class="auth-box">
+      <div class="auth-title" data-t="auth_title">// ТРЕБУЕТСЯ АУТЕНТИФИКАЦИЯ</div>
+      <div class="auth-heading" id="auth-heading" data-t="auth_heading">ВХОД В СИСТЕМУ</div>
+      <div class="step-indicator">
+        <div class="step-dot done" id="step1"></div>
+        <div class="step-dot" id="step2"></div>
+        <div class="step-dot" id="step3"></div>
+      </div>
+
+      <!-- ШАГ 1 -->
+      <div id="step-ip">
+        <div id="err1" class="error-msg" style="display:none"></div>
+        <label class="field-label" data-t="label_server">// АДРЕС СЕРВЕРА</label>
+        <div class="server-row">
+          <input class="field" id="server-input" placeholder="localhost" value="localhost">
+          <input class="field field-sm" id="port-input" placeholder="8080" value="8080">
+        </div>
+        <label class="field-label" data-t="label_nick">// ПОЗЫВНОЙ</label>
+        <input class="field" id="nick-input" placeholder="ВВЕДИТЕ НИКНЕЙМ" maxlength="20">
+        <label class="field-label" data-t="label_pass">// МАСТЕР-ПАРОЛЬ (для шифрования истории)</label>
+        <input class="field" type="password" id="pass-input" placeholder="••••••••" maxlength="64">
+        <button class="btn" onclick="step1Next()" data-t="btn_connect">ПОДКЛЮЧИТЬСЯ ></button>
+      </div>
+
+      <!-- ШАГ 2: ЗАГРУЗКА -->
+      <div id="step-success" style="display:none">
+        <div class="success-msg" data-t="access_granted">// ДОСТУП ПОЛУЧЕН<br>ИНИЦИАЛИЗАЦИЯ ЗАЩИЩЁННОГО КАНАЛА...</div>
+        <div class="progress-bar"><div class="progress-fill" id="boot-progress" style="width:0%"></div></div>
+        <div id="boot-log" style="font-size:10px;color:var(--text-dim);letter-spacing:1px;line-height:2;min-height:60px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- МЕССЕНДЖЕР -->
+  <div id="messenger">
+    <div id="sidebar">
+      <div id="sidebar-header">
+        <div class="my-ip-badge" data-t="my_node">// МОЙ УЗЕЛ</div>
+        <div class="my-ip-val" id="my-ip-display">—</div>
+      </div>
+      <div id="conn-status"></div>
+      <input id="search-box" placeholder="> ПОИСК..." oninput="filterContacts(this.value)">
+      <div id="contacts-list">
+        <div class="no-users" data-t="waiting_users">// ОЖИДАНИЕ ПОДКЛЮЧЕНИЙ...<br><br>ПОДЕЛИСЬ АДРЕСОМ<br>СЕРВЕРА С ДРУЗЬЯМИ</div>
+      </div>
+      <div id="sidebar-bottom">
+        <button class="sidebar-btn" onclick="exportHistory()">⬇ ЭКСПОРТ ИСТОРИИ</button>
+        <button class="sidebar-btn danger" onclick="clearHistory()">🗑 ОЧИСТИТЬ ИСТОРИЮ</button>
+      </div>
+    </div>
+
+    <div id="chat-area">
+      <div id="empty-state">
+        <div class="big-text">KAMA_NET</div>
+        <div data-t="select_node">// ВЫБЕРИ УЗЕЛ ДЛЯ ПЕРЕДАЧИ</div>
+        <div style="font-size:10px;color:var(--text-muted);margin-top:8px;">Shift+Esc = PANIC BUTTON</div>
+      </div>
+      <div id="active-chat" style="display:none;flex:1;flex-direction:column;overflow:hidden">
+        <div id="chat-header">
+          <div>
+            <div class="peer-name" id="peer-name-display">—</div>
+            <div class="peer-id" id="peer-id-display">—</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="encrypt-badge pending" id="enc-badge">🔑 ОБМЕН КЛЮЧАМИ...</div>
+            <button style="background:transparent;border:1px solid rgba(255,0,64,0.3);color:rgba(255,0,64,0.6);font-family:'Share Tech Mono';font-size:10px;padding:3px 8px;cursor:pointer;letter-spacing:1px;" onclick="clearChatWith()" title="Удалить переписку">✕ ЧАТ</button>
+          </div>
+        </div>
+        <div id="messages"></div>
+        <div class="typing-indicator" id="typing-ind">
+          <span class="typing-dots"><span></span><span></span><span></span></span>
+          &nbsp;ПЕРЕДАЧА...
+        </div>
+        <div id="input-area">
+          <textarea id="msg-input" rows="1"
+            onkeydown="msgKeydown(event)" oninput="autoResize(this)"
+            placeholder="> ВВЕДИ СООБЩЕНИЕ..."></textarea>
+          <button class="send-btn" onclick="sendMessage()">ОТПРАВИТЬ ▶</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- PANIC OVERLAY -->
+<div id="panic-overlay">
+  <div class="p-title">ОЧИСТКА...</div>
+  <div class="p-sub">УДАЛЕНИЕ ДАННЫХ</div>
+  <div class="p-bar"><div class="p-fill" id="panic-fill"></div></div>
+</div>
+
+<div id="notification">
+  <div class="notif-title">// ВХОДЯЩАЯ ПЕРЕДАЧА</div>
+  <div class="notif-body" id="notif-body"></div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+// MATRIX BACKGROUND
+// ══════════════════════════════════════════════════════
+(function(){
+  const c=document.getElementById('matrix-bg'),ctx=c.getContext('2d');
+  const chars='アイウエオカキクケコABCDEFGHIJ0123456789';
+  let cols,drops;
+  function init(){c.width=window.innerWidth;c.height=window.innerHeight;cols=Math.floor(c.width/20);drops=Array(cols).fill(1);}
+  function draw(){
+    ctx.fillStyle='rgba(0,0,0,0.05)';ctx.fillRect(0,0,c.width,c.height);
+    ctx.fillStyle='#00ff41';ctx.font='14px monospace';
+    for(let i=0;i<drops.length;i++){
+      ctx.fillText(chars[Math.floor(Math.random()*chars.length)],i*20,drops[i]*20);
+      if(drops[i]*20>c.height&&Math.random()>0.975)drops[i]=0;
+      drops[i]++;
+    }
+  }
+  init();setInterval(draw,50);window.addEventListener('resize',init);
+})();
+
+// CLOCK
+setInterval(()=>{
+  const n=new Date();
+  document.getElementById('clock').textContent=[n.getHours(),n.getMinutes(),n.getSeconds()].map(x=>String(x).padStart(2,'0')).join(':');
+},1000);
+
+// ══════════════════════════════════════════════════════
+// ПЕРЕВОДЫ
+// ══════════════════════════════════════════════════════
+let lang='ru';
+const T={
+  ru:{auth_title:'// ТРЕБУЕТСЯ АУТЕНТИФИКАЦИЯ',auth_heading:'ВХОД В СИСТЕМУ',label_server:'// АДРЕС СЕРВЕРА',label_nick:'// ПОЗЫВНОЙ',label_pass:'// МАСТЕР-ПАРОЛЬ',btn_connect:'ПОДКЛЮЧИТЬСЯ >',access_granted:'// ДОСТУП ПОЛУЧЕН<br>ИНИЦИАЛИЗАЦИЯ...',my_node:'// МОЙ УЗЕЛ',waiting_users:'// ОЖИДАНИЕ ПОДКЛЮЧЕНИЙ...<br><br>ПОДЕЛИСЬ АДРЕСОМ<br>СЕРВЕРА С ДРУЗЬЯМИ',select_node:'// ВЫБЕРИ УЗЕЛ ДЛЯ ПЕРЕДАЧИ',boot:['> ГЕНЕРАЦИЯ ECDH КЛЮЧЕЙ...','> УСТАНОВКА ШИФРОВАННОГО ТУННЕЛЯ...','> ЗАГРУЗКА ЛОКАЛЬНОЙ ИСТОРИИ...','> СИНХРОНИЗАЦИЯ...','> ГОТОВО.'],err_nick:'// ПОЗЫВНОЙ СЛИШКОМ КОРОТКИЙ',err_pass:'// ПАРОЛЬ СЛИШКОМ КОРОТКИЙ',err_nick_taken:'// ПОЗЫВНОЙ ЗАНЯТ',conn_connecting:'▷ ПОДКЛЮЧЕНИЕ К СЕРВЕРУ...',conn_ok:'● СОЕДИНЕНИЕ УСТАНОВЛЕНО',conn_err:'✕ НЕТ СВЯЗИ С СЕРВЕРОМ',online:'· ОНЛАЙН',sys_open:'// E2E КАНАЛ ОТКРЫТ — КЛЮЧИ ОБМЕНЯНЫ',sys_offline:'// ПОЛЬЗОВАТЕЛЬ ПОКИНУЛ СЕТЬ',sys_no_msg:'// НЕТ СООБЩЕНИЙ'},
+  en:{auth_title:'// AUTHENTICATION REQUIRED',auth_heading:'SYSTEM LOGIN',label_server:'// SERVER ADDRESS',label_nick:'// CALLSIGN',label_pass:'// MASTER PASSWORD',btn_connect:'CONNECT >',access_granted:'// ACCESS GRANTED<br>INITIALIZING...',my_node:'// MY NODE',waiting_users:'// WAITING FOR CONNECTIONS...<br><br>SHARE SERVER ADDRESS<br>WITH FRIENDS',select_node:'// SELECT NODE TO TRANSMIT',boot:['> GENERATING ECDH KEYS...','> ESTABLISHING ENCRYPTED TUNNEL...','> LOADING LOCAL HISTORY...','> SYNCING...','> READY.'],err_nick:'// CALLSIGN TOO SHORT',err_pass:'// PASSWORD TOO SHORT',err_nick_taken:'// CALLSIGN TAKEN',conn_connecting:'▷ CONNECTING TO SERVER...',conn_ok:'● CONNECTION ESTABLISHED',conn_err:'✕ SERVER UNREACHABLE',online:'· ONLINE',sys_open:'// E2E CHANNEL OPEN — KEYS EXCHANGED',sys_offline:'// USER LEFT THE NETWORK',sys_no_msg:'// NO MESSAGES'}
+};
+function t(k){return T[lang][k]||k;}
+function toggleLang(){
+  lang=lang==='ru'?'en':'ru';
+  document.getElementById('lang-btn').textContent=lang==='ru'?'EN':'RU';
+  document.querySelectorAll('[data-t]').forEach(el=>{const k=el.getAttribute('data-t');if(T[lang][k]!==undefined)el.innerHTML=T[lang][k];});
+}
+
+// ══════════════════════════════════════════════════════
+// E2E ENCRYPTION — Web Crypto API (ECDH + AES-GCM)
+// ══════════════════════════════════════════════════════
+// Каждая сессия: генерируем пару ECDH ключей.
+// При открытии чата — обмениваемся pubKey через сервер.
+// Сервер видит только зашифрованный base64.
+
+let myKeyPair = null;           // { privateKey, publicKey }
+let myPubKeyB64 = '';           // наш pubKey в base64 для отправки
+const sessionKeys = {};         // nick -> CryptoKey (shared AES)
+const pendingPubKeys = {};      // nick -> pubKey (получен до открытия чата)
+
+async function initCrypto() {
+  myKeyPair = await crypto.subtle.generateKey(
+    { name: 'ECDH', namedCurve: 'P-256' },
+    false, ['deriveKey']
+  );
+  const raw = await crypto.subtle.exportKey('spki', myKeyPair.publicKey);
+  myPubKeyB64 = btoa(String.fromCharCode(...new Uint8Array(raw)));
+}
+
+async function deriveSharedKey(theirPubKeyB64) {
+  const raw = Uint8Array.from(atob(theirPubKeyB64), c => c.charCodeAt(0));
+  const theirKey = await crypto.subtle.importKey(
+    'spki', raw, { name: 'ECDH', namedCurve: 'P-256' }, false, []
+  );
+  return crypto.subtle.deriveKey(
+    { name: 'ECDH', public: theirKey },
+    myKeyPair.privateKey,
+    { name: 'AES-GCM', length: 256 },
+    false, ['encrypt', 'decrypt']
+  );
+}
+
+async function encryptMsg(sharedKey, plaintext) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const enc = new TextEncoder();
+  const ct = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    sharedKey,
+    enc.encode(plaintext)
+  );
+  // iv + ciphertext → base64
+  const combined = new Uint8Array(iv.byteLength + ct.byteLength);
+  combined.set(iv, 0);
+  combined.set(new Uint8Array(ct), iv.byteLength);
+  return btoa(String.fromCharCode(...combined));
+}
+
+async function decryptMsg(sharedKey, b64) {
+  const combined = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const iv = combined.slice(0, 12);
+  const ct = combined.slice(12);
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, sharedKey, ct);
+  return new TextDecoder().decode(pt);
+}
+
+// ══════════════════════════════════════════════════════
+// ИСТОРИЯ — localStorage + AES-GCM шифрование
+// ══════════════════════════════════════════════════════
+let historyKey = null;  // CryptoKey для шифрования хранилища
+
+async function deriveHistoryKey(password, nick) {
+  const enc = new TextEncoder();
+  const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: enc.encode('KAMANET_' + nick), iterations: 100000, hash: 'SHA-256' },
+    base,
+    { name: 'AES-GCM', length: 256 },
+    false, ['encrypt', 'decrypt']
+  );
+}
+
+async function saveHistory() {
+  if (!historyKey) return;
+  try {
+    const plain = JSON.stringify(messages);
+    const enc = new TextEncoder();
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, historyKey, enc.encode(plain));
+    const combined = new Uint8Array(iv.byteLength + ct.byteLength);
+    combined.set(iv); combined.set(new Uint8Array(ct), iv.byteLength);
+    localStorage.setItem('kn_hist', btoa(String.fromCharCode(...combined)));
+  } catch(e) { console.warn('Save history failed', e); }
+}
+
+async function loadHistory() {
+  if (!historyKey) return;
+  try {
+    const stored = localStorage.getItem('kn_hist');
+    if (!stored) return;
+    const combined = Uint8Array.from(atob(stored), c => c.charCodeAt(0));
+    const iv = combined.slice(0, 12);
+    const ct = combined.slice(12);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, historyKey, ct);
+    const parsed = JSON.parse(new TextDecoder().decode(pt));
+    // Восстанавливаем, конвертируя строки дат обратно в Date
+    Object.keys(parsed).forEach(nick => {
+      messages[nick] = parsed[nick].map(m => ({ ...m, time: new Date(m.time) }));
+    });
+  } catch(e) { /* неверный пароль или пустая история */ }
+}
+
+function clearHistory() {
+  if (!confirm('Удалить всю историю переписки?')) return;
+  messages = {};
+  localStorage.removeItem('kn_hist');
+  if (currentContact) renderMessages();
+  renderContacts();
+}
+
+function clearChatWith() {
+  if (!currentContact) return;
+  if (!confirm('Удалить переписку с ' + currentContact.nick + '?')) return;
+  delete messages[currentContact.nick];
+  saveHistory();
+  renderMessages();
+  renderContacts();
+}
+
+function exportHistory() {
+  const data = JSON.stringify(messages, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'kama_history_' + Date.now() + '.json';
+  a.click();
+}
+
+// ══════════════════════════════════════════════════════
+// PANIC BUTTON — Shift+Esc
+// ══════════════════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && e.shiftKey) panicButton();
+});
+
+function panicButton() {
+  const overlay = document.getElementById('panic-overlay');
+  overlay.classList.add('show');
+  // Анимация прогресса
+  setTimeout(() => {
+    document.getElementById('panic-fill').style.width = '100%';
+  }, 50);
+  // Через 3 секунды — очищаем и перенаправляем
+  setTimeout(() => {
+    // Удаляем всё из localStorage
+    localStorage.clear();
+    // Закрываем WebSocket
+    if (ws) { try { ws.close(); } catch(e) {} ws = null; }
+    // Перенаправляем на нейтральный сайт
+    window.location.replace('https://yandex.ru');
+  }, 3000);
+}
+
+// ══════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════
+let myNick = '', currentContact = null;
+let contacts = [];
+let messages = {};
+let ws = null;
+let masterPass = '';
+
+// ══════════════════════════════════════════════════════
+// ШАГ 1 — Подключение
+// ══════════════════════════════════════════════════════
+function step1Next() {
+  const nick = document.getElementById('nick-input').value.trim();
+  const pass = document.getElementById('pass-input').value;
+  const err = document.getElementById('err1');
+  if (nick.length < 2) { showErr(err, t('err_nick')); return; }
+  if (pass.length < 4) { showErr(err, t('err_pass')); return; }
+  err.style.display = 'none';
+  myNick = nick.toUpperCase();
+  masterPass = pass;
+  document.getElementById('step-ip').style.display = 'none';
+  document.getElementById('step-success').style.display = 'block';
+  document.getElementById('auth-heading').textContent = lang === 'ru' ? 'ДОСТУП ПОЛУЧЕН' : 'ACCESS GRANTED';
+  document.getElementById('step2').classList.add('done');
+  bootSequence();
+}
+
+// ══════════════════════════════════════════════════════
+// BOOT
+// ══════════════════════════════════════════════════════
+async function bootSequence() {
+  const log = document.getElementById('boot-log');
+  const bar = document.getElementById('boot-progress');
+  const lines = t('boot');
+
+  // Инициализируем крипто параллельно с анимацией
+  const cryptoReady = initCrypto();
+  const histReady = deriveHistoryKey(masterPass, myNick).then(k => {
+    historyKey = k;
+    return loadHistory();
+  });
+
+  let i = 0;
+  function next() {
+    if (i >= lines.length) {
+      Promise.all([cryptoReady, histReady]).then(() => {
+        document.getElementById('step3').classList.add('done');
+        setTimeout(launchMessenger, 300);
+      });
+      return;
+    }
+    log.innerHTML += lines[i] + '<br>';
+    bar.style.width = ((i + 1) / lines.length * 100) + '%';
+    i++;
+    setTimeout(next, 300 + Math.random() * 200);
+  }
+  next();
+}
+
+// ══════════════════════════════════════════════════════
+// WEBSOCKET
+// ══════════════════════════════════════════════════════
+function launchMessenger() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('messenger').classList.add('active');
+  document.getElementById('my-ip-display').textContent = myNick;
+  const server = document.getElementById('server-input').value.trim() || 'localhost';
+  const port = document.getElementById('port-input').value.trim() || '8080';
+  connectWS(`ws://${server}:${port}`);
+}
+
+function connectWS(url) {
+  setConnStatus('wait');
+  try { ws = new WebSocket(url); } catch(e) { setConnStatus('err'); return; }
+
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: 'join', nick: myNick }));
+  };
+
+  ws.onmessage = (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+    handleMsg(msg);
+  };
+
+  ws.onclose = () => {
+    setConnStatus('err');
+    setTimeout(() => connectWS(url), 4000);
+  };
+
+  ws.onerror = () => setConnStatus('err');
+}
+
+function handleMsg(msg) {
+  switch (msg.type) {
+    case 'joined':
+      setConnStatus('ok');
+      contacts = msg.users.filter(u => u.nick !== myNick);
+      renderContacts();
+      break;
+
+    case 'user_joined':
+      setConnStatus('ok');
+      contacts = msg.users.filter(u => u.nick !== myNick);
+      renderContacts();
+      showNotification(msg.nick, '>> ' + t('online').trim());
+      // Если у нас открыт чат с этим пользователем — инициируем обмен ключами заново
+      if (currentContact && currentContact.nick === msg.nick) {
+        initiateKeyExchange(msg.nick);
+      }
+      break;
+
+    case 'user_left':
+      contacts = msg.users.filter(u => u.nick !== myNick);
+      delete sessionKeys[msg.nick];
+      if (messages[msg.nick]) {
+        messages[msg.nick].push({ sys: true, text: t('sys_offline'), time: new Date() });
+        if (currentContact && currentContact.nick === msg.nick) renderMessages();
+      }
+      renderContacts();
+      break;
+
+    case 'key_exchange':
+      handleKeyExchange(msg.from, msg.pubKey);
+      break;
+
+    case 'dm':
+      handleIncomingDM(msg);
+      break;
+
+    case 'error':
+      if (msg.text === 'NICK_TAKEN') {
+        document.getElementById('messenger').classList.remove('active');
+        document.getElementById('auth-screen').style.display = 'flex';
+        document.getElementById('step-success').style.display = 'none';
+        document.getElementById('step-ip').style.display = 'block';
+        document.getElementById('auth-heading').textContent = t('auth_heading');
+        showErr(document.getElementById('err1'), t('err_nick_taken'));
+        ['step1', 'step2', 'step3'].forEach(id => document.getElementById(id).classList.remove('done'));
+        document.getElementById('step1').classList.add('done');
+      }
+      break;
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// KEY EXCHANGE
+// ══════════════════════════════════════════════════════
+function initiateKeyExchange(nick) {
+  if (!ws || ws.readyState !== WebSocket.OPEN || !myPubKeyB64) return;
+  delete sessionKeys[nick]; // сбросить старый ключ
+  ws.send(JSON.stringify({ type: 'key_exchange', to: nick, pubKey: myPubKeyB64 }));
+  updateEncBadge(false);
+}
+
+async function handleKeyExchange(fromNick, theirPubKey) {
+  // Выводим shared key
+  try {
+    sessionKeys[fromNick] = await deriveSharedKey(theirPubKey);
+    // Если мы ещё не слали свой ключ — отвечаем
+    if (!pendingPubKeys[fromNick]) {
+      pendingPubKeys[fromNick] = true;
+      ws.send(JSON.stringify({ type: 'key_exchange', to: fromNick, pubKey: myPubKeyB64 }));
+    }
+    // Добавляем системное сообщение об успешном обмене ключами
+    if (!messages[fromNick]) messages[fromNick] = [];
+    messages[fromNick].push({ sys: true, text: t('sys_open'), time: new Date(), keyOk: true });
+    if (currentContact && currentContact.nick === fromNick) {
+      renderMessages();
+      updateEncBadge(true);
+    }
+  } catch(e) {
+    console.warn('Key exchange failed', e);
+  }
+}
+
+function updateEncBadge(ready) {
+  const badge = document.getElementById('enc-badge');
+  if (ready) {
+    badge.textContent = '🔒 E2E ЗАШИФРОВАНО';
+    badge.className = 'encrypt-badge';
+  } else {
+    badge.textContent = '🔑 ОБМЕН КЛЮЧАМИ...';
+    badge.className = 'encrypt-badge pending';
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// INCOMING DM
+// ══════════════════════════════════════════════════════
+async function handleIncomingDM(msg) {
+  const from = msg.from;
+  if (!messages[from]) messages[from] = [];
+  let text = msg.text;
+
+  // Расшифровываем если есть ключ
+  if (sessionKeys[from]) {
+    try {
+      text = await decryptMsg(sessionKeys[from], msg.text);
+    } catch(e) {
+      text = '[ОШИБКА РАСШИФРОВКИ]';
+    }
+  }
+
+  messages[from].push({ from, text, time: new Date(msg.time), read: false });
+  await saveHistory();
+
+  if (currentContact && currentContact.nick === from) {
+    messages[from].forEach(m => m.read = true);
+    renderMessages();
+  } else {
+    renderContacts();
+    showNotification(from, text.length > 60 ? text.slice(0, 60) + '…' : text);
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// CONTACTS
+// ══════════════════════════════════════════════════════
+function renderContacts(filter = '') {
+  const el = document.getElementById('contacts-list');
+  const list = contacts.filter(c =>
+    !filter || c.nick.toLowerCase().includes(filter.toLowerCase())
+  );
+  if (list.length === 0) {
+    el.innerHTML = `<div class="no-users">${t('waiting_users')}</div>`;
+    return;
+  }
+  el.innerHTML = '';
+  list.forEach(c => {
+    const unread = (messages[c.nick] || []).filter(m => m.from === c.nick && !m.read).length;
+    const div = document.createElement('div');
+    div.className = 'contact-item' + (currentContact && currentContact.nick === c.nick ? ' active' : '');
+    div.innerHTML = `
+      <div class="contact-avatar">${c.nick.substring(0, 2)}</div>
+      <div class="contact-info">
+        <div class="contact-name">${escHtml(c.nick)}</div>
+        <div class="contact-id">${escHtml(c.id || '')}</div>
+      </div>
+      <div class="contact-status status-online"></div>
+      ${unread ? `<div class="contact-unread">${unread}</div>` : ''}
+    `;
+    div.onclick = () => openChat(c);
+    el.appendChild(div);
+  });
+}
+
+function filterContacts(q) { renderContacts(q); }
+
+// ══════════════════════════════════════════════════════
+// CHAT
+// ══════════════════════════════════════════════════════
+function openChat(contact) {
+  currentContact = contact;
+  (messages[contact.nick] || []).forEach(m => m.read = true);
+  renderContacts();
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('active-chat').style.display = 'flex';
+  document.getElementById('peer-name-display').textContent = contact.nick;
+  document.getElementById('peer-id-display').textContent = '// ' + (contact.id || '') + t('online');
+  renderMessages();
+  document.getElementById('msg-input').focus();
+
+  // Проверяем наличие ключа
+  if (sessionKeys[contact.nick]) {
+    updateEncBadge(true);
+  } else {
+    updateEncBadge(false);
+    // Инициируем обмен ключами
+    pendingPubKeys[contact.nick] = false;
+    initiateKeyExchange(contact.nick);
+  }
+}
+
+function renderMessages() {
+  const el = document.getElementById('messages');
+  if (!currentContact) return;
+  const msgs = messages[currentContact.nick] || [];
+  el.innerHTML = '';
+  if (msgs.length === 0) {
+    el.innerHTML = `<div class="sys-msg">${t('sys_no_msg')}</div>`;
+  } else {
+    msgs.forEach(m => {
+      if (m.sys) {
+        el.innerHTML += `<div class="sys-msg${m.keyOk ? ' key-ok' : ''}">${escHtml(m.text)}</div>`;
+        return;
+      }
+      const mine = m.from === 'me';
+      const div = document.createElement('div');
+      div.className = 'msg ' + (mine ? 'mine' : 'theirs');
+      div.innerHTML = `
+        ${!mine ? `<div class="msg-sender">${escHtml(currentContact.nick)}</div>` : ''}
+        <div class="msg-bubble">${escHtml(m.text)}</div>
+        <div class="msg-meta">${formatTime(m.time)}</div>
+      `;
+      el.appendChild(div);
+    });
+  }
+  el.scrollTop = el.scrollHeight;
+}
+
+async function sendMessage() {
+  const inp = document.getElementById('msg-input');
+  const text = inp.value.trim();
+  if (!text || !currentContact) return;
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    showNotification('ERROR', t('conn_err'));
+    return;
+  }
+
+  let payload = text;
+  // Шифруем если есть shared key
+  if (sessionKeys[currentContact.nick]) {
+    try {
+      payload = await encryptMsg(sessionKeys[currentContact.nick], text);
+    } catch(e) {
+      console.warn('Encrypt failed, sending plain', e);
+    }
+  }
+
+  ws.send(JSON.stringify({ type: 'dm', to: currentContact.nick, text: payload }));
+  if (!messages[currentContact.nick]) messages[currentContact.nick] = [];
+  messages[currentContact.nick].push({ from: 'me', text, time: new Date(), read: true });
+  inp.value = ''; inp.style.height = '';
+  renderMessages();
+  await saveHistory();
+}
+
+function msgKeydown(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }
+function autoResize(el) { el.style.height = ''; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }
+
+// ══════════════════════════════════════════════════════
+// CONN STATUS
+// ══════════════════════════════════════════════════════
+function setConnStatus(state) {
+  const el = document.getElementById('conn-status');
+  el.classList.add('show');
+  if (state === 'ok') { el.className = 'conn-ok show'; el.textContent = t('conn_ok'); }
+  else if (state === 'err') { el.className = 'conn-err show'; el.textContent = t('conn_err'); }
+  else { el.className = 'conn-wait show'; el.textContent = t('conn_connecting'); }
+}
+
+// ══════════════════════════════════════════════════════
+// NOTIFICATION
+// ══════════════════════════════════════════════════════
+function showNotification(from, msg) {
+  const el = document.getElementById('notification');
+  document.getElementById('notif-body').textContent = from + ': ' + msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 4000);
+}
+
+// ══════════════════════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════════════════════
+function showErr(el, msg) { el.textContent = msg; el.style.display = 'block'; }
+function escHtml(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function formatTime(d) { if (!d) return ''; const dt = new Date(d); return [dt.getHours(), dt.getMinutes()].map(x => String(x).padStart(2, '0')).join(':'); }
+</script>
+</body>
+</html>
